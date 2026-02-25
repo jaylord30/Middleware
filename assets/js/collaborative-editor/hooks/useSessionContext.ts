@@ -1,0 +1,340 @@
+/**
+ * # Session Context Hooks
+ *
+ * Provides React hooks for consuming session context data with maximum referential stability.
+ * These hooks use useSyncExternalStore with memoized selectors to minimize re-renders.
+ *
+ * ## Core Hooks:
+ * - `useUser()`: Current user data
+ * - `useProject()`: Current project data
+ * - `useProjectRepoConnection()`: GitHub integration connection (null if not configured)
+ * - `useAppConfig()`: Application configuration
+ * - `useSessionContextLoading()`: Loading state
+ * - `useSessionContextError()`: Error state
+ *
+ * ## Usage Examples:
+ *
+ * ```typescript
+ * // Get current user
+ * const user = useUser();
+ *
+ * // Get project info
+ * const project = useProject();
+ *
+ * // Get app configuration
+ * const config = useAppConfig();
+ *
+ * // Check loading state
+ * const isLoading = useSessionContextLoading();
+ *
+ * // Check for errors
+ * const error = useSessionContextError();
+ * ```
+ */
+
+import { useContext, useSyncExternalStore } from 'react';
+
+import { StoreContext } from '../contexts/StoreProvider';
+import type { SessionContextStoreInstance } from '../stores/createSessionContextStore';
+import type {
+  AppConfig,
+  Limits,
+  Permissions,
+  ProjectContext,
+  ProjectRepoConnection,
+  UserContext,
+  WorkflowTemplate,
+} from '../types/sessionContext';
+
+/**
+ * Main hook for accessing the SessionContextStore instance
+ * Handles context access and error handling once
+ */
+const useSessionContextStore = (): SessionContextStoreInstance => {
+  const context = useContext(StoreContext);
+  if (!context) {
+    throw new Error(
+      'useSessionContextStore must be used within a StoreProvider'
+    );
+  }
+  return context.sessionContextStore;
+};
+
+/**
+ * Hook to get current user data
+ * Returns null if user is not yet loaded
+ */
+export const useUser = (): UserContext | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectUser = sessionContextStore.withSelector(state => state.user);
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectUser);
+};
+
+/**
+ * Hook to get current project data
+ * Returns null if project is not yet loaded
+ */
+export const useProject = (): ProjectContext | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectProject = sessionContextStore.withSelector(
+    state => state.project
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectProject);
+};
+
+/**
+ * Hook to get project repo connection (GitHub integration)
+ * Returns null if no GitHub connection is configured for the project
+ */
+export const useProjectRepoConnection = (): ProjectRepoConnection | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectRepoConnection = sessionContextStore.withSelector(
+    state => state.projectRepoConnection
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectRepoConnection
+  );
+};
+
+/**
+ * Hook to get application configuration
+ * Returns null if config is not yet loaded
+ */
+export const useAppConfig = (): AppConfig | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectConfig = sessionContextStore.withSelector(state => state.config);
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectConfig);
+};
+
+/**
+ * Hook to get loading state
+ * Returns true when session context is being loaded
+ */
+export const useSessionContextLoading = (): boolean => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectLoading = sessionContextStore.withSelector(
+    state => state.isLoading
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectLoading);
+};
+
+/**
+ * Hook to get error state
+ * Returns error message if loading failed, null otherwise
+ */
+export const useSessionContextError = (): string | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectError = sessionContextStore.withSelector(state => state.error);
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectError);
+};
+
+/**
+ * Hook to get user permissions from session context
+ * Returns null if not loaded yet
+ */
+export const usePermissions = (): Permissions | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectPermissions = sessionContextStore.withSelector(
+    state => state.permissions
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectPermissions);
+};
+
+/**
+ * Hook to get latest snapshot lock version from session context
+ * Returns null if not loaded yet
+ */
+export const useLatestSnapshotLockVersion = (): number | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectLockVersion = sessionContextStore.withSelector(
+    state => state.latestSnapshotLockVersion
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectLockVersion);
+};
+
+/**
+ * Hook to check if this is a new workflow being created
+ * Returns true during initial workflow creation, false after first save
+ */
+export const useIsNewWorkflow = (): boolean => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectIsNewWorkflow = sessionContextStore.withSelector(
+    state => state.isNewWorkflow
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectIsNewWorkflow
+  );
+};
+
+/**
+ * Hook to get the entire session context state
+ * Useful when you need multiple pieces of session context at once
+ * Returns the full session context state object
+ */
+export const useSessionContext = () => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectState = sessionContextStore.withSelector(state => state);
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectState);
+};
+
+/**
+ * Hook to get workflow versions list from session context
+ * Returns array of versions, empty array if not loaded yet
+ */
+export const useVersions = () => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectVersions = sessionContextStore.withSelector(
+    state => state.versions
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectVersions);
+};
+
+/**
+ * Hook to get versions loading state
+ * Returns true when versions are being loaded
+ */
+export const useVersionsLoading = (): boolean => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectVersionsLoading = sessionContextStore.withSelector(
+    state => state.versionsLoading
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectVersionsLoading
+  );
+};
+
+/**
+ * Hook to get versions error state
+ * Returns error message if loading failed, null otherwise
+ */
+export const useVersionsError = (): string | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectVersionsError = sessionContextStore.withSelector(
+    state => state.versionsError
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectVersionsError
+  );
+};
+
+/**
+ * Hook to get requestVersions action
+ * Returns function to request versions from server
+ */
+export const useRequestVersions = () => {
+  const sessionContextStore = useSessionContextStore();
+
+  return sessionContextStore.requestVersions;
+};
+
+/**
+ * Hook to get workflow template data
+ * Returns null if no template is published for this workflow
+ */
+export const useWorkflowTemplate = (): WorkflowTemplate | null => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectWorkflowTemplate = sessionContextStore.withSelector(
+    state => state.workflow_template
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectWorkflowTemplate
+  );
+};
+
+/**
+ * Hook to check if session context has been loaded from server
+ * Returns true once lastUpdated is set (session context received)
+ */
+export const useSessionContextLoaded = (): boolean => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectLoaded = sessionContextStore.withSelector(
+    state => state.lastUpdated !== null
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectLoaded);
+};
+
+/**
+ * Hook to check if user has read AI assistant disclaimer
+ * Returns false until session context loads, then reflects actual status
+ */
+export const useHasReadAIDisclaimer = (): boolean => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectHasReadAIDisclaimer = sessionContextStore.withSelector(
+    state => state.hasReadAIDisclaimer
+  );
+
+  return useSyncExternalStore(
+    sessionContextStore.subscribe,
+    selectHasReadAIDisclaimer
+  );
+};
+
+/**
+ * Hook to get setHasReadAIDisclaimer action
+ * Returns function to update AI disclaimer read status (local state only)
+ */
+export const useSetHasReadAIDisclaimer = () => {
+  const sessionContextStore = useSessionContextStore();
+
+  return sessionContextStore.setHasReadAIDisclaimer;
+};
+
+/**
+ * Hook to get markAIDisclaimerRead action
+ * Returns function to mark AI disclaimer as read and persist to backend
+ */
+export const useMarkAIDisclaimerRead = () => {
+  const sessionContextStore = useSessionContextStore();
+
+  return sessionContextStore.markAIDisclaimerRead;
+};
+
+/**
+ * Hook to access limits from session context
+ * Returns limits object (empty object if not set)
+ */
+export const useLimits = (): Limits => {
+  const sessionContextStore = useSessionContextStore();
+
+  const selectLimits = sessionContextStore.withSelector(
+    state => state.limits ?? {}
+  );
+
+  return useSyncExternalStore(sessionContextStore.subscribe, selectLimits);
+};

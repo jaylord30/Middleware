@@ -1,0 +1,8 @@
+{
+  "include": [],
+  "references": [
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.test.json" },
+    { "path": "./tsconfig.browser.json" }
+  ]
+}

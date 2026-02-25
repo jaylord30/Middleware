@@ -1,0 +1,672 @@
+<LayoutComponents.page_content>
+  <:banner>
+    <Common.dynamic_component
+      :if={assigns[:banner]}
+      function={@banner.function}
+      args={@banner.attrs}
+    />
+  </:banner>
+  <:header>
+    <LayoutComponents.header current_user={@current_user}>
+      <:breadcrumbs>
+        <LayoutComponents.breadcrumbs>
+          <LayoutComponents.breadcrumb_project_picker label={@project.name} />
+          <LayoutComponents.breadcrumb>
+            <:label>{@page_title}</:label>
+          </LayoutComponents.breadcrumb>
+        </LayoutComponents.breadcrumbs>
+      </:breadcrumbs>
+    </LayoutComponents.header>
+  </:header>
+  <.live_component
+    :if={@show_export_modal}
+    module={LightningWeb.RunLive.ExportConfirmationModal}
+    id="export-confirmation-modal"
+    count_work_orders={@page.total_entries}
+  />
+  <LayoutComponents.centered>
+    <div>
+      <%!-- Search Bar --%>
+      <div class="top-0 self-start mb-2">
+        <div>
+          <.form
+            :let={f}
+            for={@filters_changeset}
+            id="workorder-filter-form"
+            as={:filters}
+            phx-change="apply_filters"
+            phx-submit="apply_filters"
+          >
+            <div class="flex gap-2">
+              <div>
+                <div class="font-medium mt-4 mb-2 text-gray-500 text-sm">
+                  Workflow
+                </div>
+
+                <div class="relative inline-block text-left w-60">
+                  <div>
+                    <.button
+                      type="button"
+                      theme="secondary"
+                      class="inline-flex w-full justify-between gap-x-1.5"
+                      aria-expanded="true"
+                      aria-haspopup="true"
+                      phx-click={show_dropdown("workflow_filter_dropdown")}
+                    >
+                      <span>
+                        <%= if workflow_id = get_change(@filters_changeset, :workflow_id) do %>
+                          {find_workflow_name(@workflows, workflow_id)}
+                        <% else %>
+                          Any
+                        <% end %>
+                      </span>
+                      <.icon
+                        name="hero-chevron-down"
+                        class="-mr-1 h-5 w-5 text-gray-400"
+                      />
+                    </.button>
+                  </div>
+
+                  <div
+                    class="hidden absolute right-0 z-10 mt-2 w-60 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                    role="menu"
+                    aria-orientation="vertical"
+                    tabindex="-1"
+                    id="workflow_filter_dropdown"
+                    phx-click-away={hide_dropdown("workflow_filter_dropdown")}
+                  >
+                    <div class="py-1" role="none">
+                      <%= for {workflow_name, workflow_id} <- [{"Any", nil}] ++ @workflows do %>
+                        <a
+                          href="#"
+                          phx-click={
+                            JS.push("apply_filters",
+                              value: %{filters: %{workflow_id: workflow_id}}
+                            )
+                            |> JS.hide(to: "#workflow_filter_dropdown")
+                          }
+                          class={"#{if(get_change(@filters_changeset, :workflow_id) == workflow_id, do: "bg-gray-100 text-gray-900", else: "text-gray-700")} block px-4 py-2 text-sm hover:bg-gray-100"}
+                          role="menuitem"
+                          tabindex="-1"
+                          id={"select-workflow-#{workflow_id}"}
+                        >
+                          {workflow_name}
+                        </a>
+                      <% end %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="font-medium mt-4 mb-2 text-gray-500 text-sm">
+                  Status
+                </div>
+                <div class="relative inline-block text-left w-44">
+                  <div>
+                    <.button
+                      type="button"
+                      class="inline-flex w-full justify-between gap-x-1.5"
+                      theme="secondary"
+                      aria-expanded="true"
+                      aria-haspopup="true"
+                      phx-click={show_dropdown("status_filter_dropdown")}
+                    >
+                      <span>
+                        <%= if Enum.any?(@statuses, fn status -> checked?(@filters_changeset, status.id) end) do %>
+                          {Enum.count(@statuses, fn status ->
+                            checked?(@filters_changeset, status.id)
+                          end)} Selected
+                        <% else %>
+                          Any
+                        <% end %>
+                      </span>
+                      <.icon
+                        name="hero-chevron-down"
+                        class="-mr-1 h-5 w-5 text-gray-400"
+                      />
+                    </.button>
+                  </div>
+
+                  <div
+                    class="hidden absolute right-0 z-10 mt-2 w-44 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                    role="menu"
+                    aria-orientation="vertical"
+                    tabindex="-1"
+                    id="status_filter_dropdown"
+                    phx-click-away={hide_dropdown("status_filter_dropdown")}
+                  >
+                    <div class="pt-2 pb-1" role="none">
+                      <!-- Active: "bg-gray-100 text-gray-900", Not Active: "text-gray-700" -->
+                      <%= for status <- @statuses do %>
+                        <div class="px-4 py-1 text-gray-700 text-sm">
+                          <.input
+                            type="checkbox"
+                            field={f[status.id]}
+                            checked={checked?(@filters_changeset, status.id)}
+                            label={status.label}
+                          />
+                        </div>
+                      <% end %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="font-medium mt-4 mb-2 text-gray-500 text-sm">
+                  Time
+                </div>
+                <div class="relative inline-block text-left w-44">
+                  <div>
+                    <.button
+                      type="button"
+                      class="inline-flex w-full justify-between gap-x-1.5"
+                      theme="secondary"
+                      aria-expanded="true"
+                      aria-haspopup="true"
+                      phx-click={show_dropdown("time_filter_dropdown")}
+                    >
+                      <%= if get_change(@filters_changeset, :wo_date_after) || get_change(@filters_changeset, :wo_date_before) || get_change(@filters_changeset, :date_after) || get_change(@filters_changeset, :date_before) do %>
+                        {Enum.reject(
+                          [
+                            get_change(@filters_changeset, :wo_date_after) ||
+                              get_change(@filters_changeset, :wo_date_before),
+                            get_change(@filters_changeset, :date_after) ||
+                              get_change(@filters_changeset, :date_before)
+                          ],
+                          &is_nil/1
+                        )
+                        |> Enum.count()} Selected
+                      <% else %>
+                        <span>Any</span>
+                      <% end %>
+                      <.icon
+                        name="hero-chevron-down"
+                        class="-mr-1 h-5 w-5 text-gray-400"
+                      />
+                    </.button>
+                  </div>
+
+                  <div
+                    class="hidden absolute right-0 z-10 mt-2 w-44 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                    role="menu"
+                    aria-orientation="vertical"
+                    tabindex="-1"
+                    id="time_filter_dropdown"
+                    phx-click-away={hide_dropdown("time_filter_dropdown")}
+                  >
+                    <div class="py-1" role="none">
+                      <div class="px-4 py-1 text-gray-500 text-sm">
+                        Work order
+                      </div>
+                      <div class="px-4 py-2 text-sm relative">
+                        <a
+                          href="#"
+                          phx-click={show_modal("wo_date_received_filter")}
+                          class="text-gray-700 w-full inline-flex justify-between"
+                          role="menuitem"
+                          tabindex="-1"
+                          id="menu-item-0"
+                          phx-click={show_dropdown("wo_date_received_filter")}
+                        >
+                          <span>Received Date</span>
+                          <Heroicons.chevron_right class="h-4.5 w-4" />
+                        </a>
+                        <div
+                          id="wo_date_received_filter"
+                          phx-click-away={
+                            hide_dropdown("wo_date_received_filter")
+                          }
+                          class="hidden absolute top-0 left-full ml-1.5 z-10 mt-2 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                        >
+                          <div class="py-3" role="none">
+                            <div class="px-4 py-1 text-gray-500 text-sm">
+                              Filter by Date Received
+                            </div>
+                            <div class="px-4 py-1 text-gray-700 text-sm">
+                              <label>Received After</label>
+                              <.input
+                                type="datetime-local"
+                                field={f[:wo_date_after]}
+                              />
+                            </div>
+                            <div class="px-4 py-1 text-gray-700 text-sm">
+                              <label>Received Before</label>
+                              <.input
+                                type="datetime-local"
+                                field={f[:wo_date_before]}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="px-4 py-2 text-sm relative">
+                        <a
+                          href="#"
+                          phx-click={show_dropdown("wo_last_activity_filter")}
+                          class="text-gray-700 w-full inline-flex justify-between"
+                          role="menuitem"
+                          tabindex="-1"
+                          id="menu-item-1"
+                        >
+                          <span>Last Activity</span>
+                          <Heroicons.chevron_right class="h-4.5 w-4" />
+                        </a>
+                        <div
+                          id="wo_last_activity_filter"
+                          phx-click-away={
+                            hide_dropdown("wo_last_activity_filter")
+                          }
+                          class="hidden absolute top-0 left-full ml-1.5 z-10 mt-2 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                        >
+                          <div class="py-3" role="none">
+                            <div class="px-4 py-1 text-gray-500 text-sm">
+                              Filter by Last Activity
+                            </div>
+                            <div class="px-4 py-1 text-gray-700 text-sm">
+                              <label>Activity After</label>
+                              <.input
+                                type="datetime-local"
+                                field={f[:date_after]}
+                              />
+                            </div>
+                            <div class="px-4 py-1 text-gray-700 text-sm">
+                              <label>Activity Before</label>
+                              <.input
+                                type="datetime-local"
+                                field={f[:date_before]}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </.form>
+        </div>
+
+        <div class="mt-2">
+          <%= if workflow_id = get_change(@filters_changeset, :workflow_id) do %>
+            <.filter_badge
+              form={@filters_changeset}
+              fields={[{:workflow_id, nil}]}
+              id={"workflow_badge_#{workflow_id}"}
+            >
+              Workflow: {find_workflow_name(@workflows, workflow_id)}
+            </.filter_badge>
+          <% end %>
+
+          <%= if workorder_id = get_change(@filters_changeset, :workorder_id) do %>
+            <.filter_badge
+              form={@filters_changeset}
+              fields={[{:workorder_id, nil}]}
+              id={"workorder_badge_#{workorder_id}"}
+            >
+              Work order: {display_short_uuid(workorder_id)}
+            </.filter_badge>
+          <% end %>
+
+          <%= for status <- Enum.filter(@statuses, fn status -> checked?(@filters_changeset, status.id) end)  do %>
+            <.filter_badge
+              form={@filters_changeset}
+              fields={[{status.id, false}]}
+              id={"workorder_status_badge_#{status.id}"}
+            >
+              Work order status: {status.label}
+            </.filter_badge>
+          <% end %>
+
+          <%= if get_change(@filters_changeset, :wo_date_after) || get_change(@filters_changeset, :wo_date_before) do %>
+            <.filter_badge
+              form={@filters_changeset}
+              fields={[{:wo_date_after, nil}, {:wo_date_before, nil}]}
+              id="workorder_date_received_badge"
+            >
+              {@filters_changeset
+              |> get_change(:wo_date_after)
+              |> maybe_humanize_date() || "*"} - {@filters_changeset
+              |> get_change(:wo_date_before)
+              |> maybe_humanize_date() || "*"}
+            </.filter_badge>
+          <% end %>
+
+          <%= if get_change(@filters_changeset, :date_after) || get_change(@filters_changeset, :date_before) do %>
+            <.filter_badge
+              form={@filters_changeset}
+              fields={[{:date_after, nil}, {:date_before, nil}]}
+              id="workorder_last_activity_badge"
+            >
+              Last Activity: {@filters_changeset
+              |> get_change(:date_after)
+              |> maybe_humanize_date() || "*"} - {@filters_changeset
+              |> get_change(:date_before)
+              |> maybe_humanize_date() || "*"}
+            </.filter_badge>
+          <% end %>
+        </div>
+
+        <div>
+          <div class="mt-2">
+            <div class="flex justify-between items-end">
+              <div class="text-md text-gray-500 font-medium truncate w-full">
+                <%= if search = get_change(@filters_changeset, :search_term) do %>
+                  {@page.total_entries}{if @page.total_entries >=
+                                             @string_search_limit,
+                                           do: "+"} work orders with runs matching "{search}"
+                  <%= if @page.total_entries >= @string_search_limit do %>
+                    <span class="text-xs text-gray">
+                      (try more specific filters)
+                    </span>
+                  <% end %>
+                <% else %>
+                  Work Orders
+                <% end %>
+              </div>
+              <div class="flex w-full justify-end grow">
+                <div class="flex items-end gap-1">
+                  <.form
+                    :let={f}
+                    for={@filters_changeset}
+                    id="run-search-form"
+                    as={:filters}
+                    phx-submit="apply_filters"
+                  >
+                    <div class="relative rounded-md shadow-xs flex grow">
+                      <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                        <.icon
+                          name="hero-magnifying-glass"
+                          class="h-5 w-5 text-gray-400"
+                        />
+                      </div>
+                      <.input
+                        id="run-search-form-search-term"
+                        type="text"
+                        field={f[:search_term]}
+                        placeholder="Search"
+                        class="block w-full rounded-md border-0 py-1.5 pl-10 pr-20 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400  focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
+                        phx-focus={
+                          JS.show(to: "#clear_search_button")
+                          |> JS.show(to: "#search_button_group")
+                        }
+                        onchange="document.getElementById('run-toggle-form-search-term').value = this.value"
+                      />
+
+                      <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                        <a
+                          href="#"
+                          class="hidden"
+                          id="clear_search_button"
+                          phx-click={
+                            JS.push("apply_filters",
+                              value: %{filters: %{search_term: nil}}
+                            )
+                            |> JS.hide(to: "#search_button_group")
+                            |> JS.hide(to: "#clear_search_button")
+                          }
+                        >
+                          <.icon
+                            name="hero-x-mark"
+                            class="h-5 w-5 text-gray-400"
+                          />
+                        </a>
+                      </div>
+                    </div>
+                  </.form>
+                  <div id="search_button_group" class="hidden flex text-right">
+                    <.form
+                      :let={f}
+                      for={@filters_changeset}
+                      as={:filters}
+                      phx-change="apply_filters"
+                      class="inline-flex"
+                      id="run-toggle-form"
+                    >
+                      <.input
+                        id="run-toggle-form-search-term"
+                        type="hidden"
+                        field={f[:search_term]}
+                      />
+                      <div class="isolate inline-flex">
+                        <%= for search_field <- @search_fields do %>
+                          <div class="group">
+                            <.checkbox_element
+                              id={f[search_field.id].id}
+                              name={f[search_field.id].name}
+                              value={f[search_field.id].value}
+                              class="absolute invisible"
+                              style="left: -9999px"
+                            />
+
+                            <.label
+                              for={f[search_field.id].id}
+                              id={"search-button-#{search_field.label}"}
+                              class="relative inline-flex items-center"
+                              role="button"
+                              phx-hook="Tooltip"
+                              data-placement="top"
+                              aria-label={search_field.label}
+                            >
+                              <div class={"
+                           ring-1 ring-inset ring-gray-300 px-3 py-2 text-sm
+                           font-semibold text-gray-500 hover:bg-gray-100 focus:z-10
+                           group-first:rounded-l-md group-last:rounded-r-md
+                           -ml-px group-first:ml-0
+                           #{if(checked?(@filters_changeset, search_field.id), do: "bg-gray-200", else: "bg-white")}
+                           "}>
+                                <.icon
+                                  name={search_field.icon}
+                                  class={"h-4 w-4 inline-block align-middle #{checked?(@filters_changeset, search_field.id) && "text-indigo-800"}"}
+                                />
+                              </div>
+                            </.label>
+                          </div>
+                        <% end %>
+                      </div>
+                    </.form>
+                    <.button
+                      type="submit"
+                      theme="primary"
+                      form="run-search-form"
+                      class="truncate"
+                    >
+                      Search
+                    </.button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="mt-2">
+        <.table id="work-orders-table" page={@page} url={@pagination_path}>
+          <:header>
+            <.tr>
+              <.th>
+                <.form
+                  :let={f}
+                  for={
+                    %{
+                      "all_selections" =>
+                        if(@page.entries == [],
+                          do: false,
+                          else:
+                            all_selected?(
+                              @selected_work_orders,
+                              @page.entries
+                            )
+                        )
+                    }
+                  }
+                  phx-change="toggle_all_selections"
+                >
+                  <.input
+                    type="checkbox"
+                    field={f[:all_selections]}
+                    id="select_all"
+                    phx-hook="CheckboxIndeterminate"
+                    disabled={@page.entries == []}
+                    class={"left-4 top-1/2  h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 #{if partially_selected?(@selected_work_orders, @page.entries), do: "indeterminate"} #{if @page.entries == [], do: "opacity-50 cursor-not-allowed"}"}
+                  />
+                </.form>
+              </.th>
+              <.th :if={none_selected?(@selected_work_orders)}>
+                ID
+              </.th>
+              <.th :if={!none_selected?(@selected_work_orders)} colspan={2}>
+                <div class="-my-2">
+                  <.button
+                    size="sm"
+                    type="button"
+                    theme="secondary"
+                    id="bulk-rerun-from-start-job-modal-trigger"
+                    class="!py-1"
+                    phx-click={
+                      with :ok <-
+                             validate_bulk_rerun(
+                               @selected_work_orders,
+                               @project
+                             ),
+                           do: show_modal("bulk-rerun-from-start-modal")
+                    }
+                  >
+                    Retry
+                  </.button>
+                  <.button
+                    :if={
+                      selected_workflow_count(@selected_work_orders) ==
+                        1
+                    }
+                    size="sm"
+                    class="ml-1 !py-1"
+                    id="bulk-rerun-from-job-modal-trigger"
+                    type="button"
+                    theme="secondary"
+                    phx-click={
+                      with :ok <-
+                             validate_bulk_rerun(
+                               @selected_work_orders,
+                               @project
+                             ),
+                           do: show_modal("bulk-rerun-from-job-modal")
+                    }
+                  >
+                    Retry from
+                  </.button>
+                </div>
+              </.th>
+              <.th :if={none_selected?(@selected_work_orders)}>
+                Workflow
+              </.th>
+              <.th>
+                Input
+              </.th>
+              <.th
+                sortable={true}
+                sort_by="inserted_at"
+                active={Map.get(@filters, "sort_by") == "inserted_at"}
+                sort_direction={Map.get(@filters, "sort_direction")}
+              >
+                Created
+              </.th>
+              <.th
+                sortable={true}
+                sort_by="last_activity"
+                active={Map.get(@filters, "sort_by") == "last_activity"}
+                sort_direction={Map.get(@filters, "sort_direction")}
+              >
+                Last Activity
+              </.th>
+              <.th class="text-right">
+                Duration
+              </.th>
+              <.th class="text-right">
+                <span class="mr-2">Status</span>
+              </.th>
+              <.th class="text-right">Runs</.th>
+            </.tr>
+          </:header>
+          <:body>
+            <.async_result :let={searched_page} assign={@async_page}>
+              <:loading>
+                <.tr>
+                  <.td colspan={9}>
+                    <Components.async_filler
+                      message="Loading work orders ..."
+                      class="animate-pulse"
+                    />
+                  </.td>
+                </.tr>
+              </:loading>
+              <:failed :let={_reason}>
+                <.tr>
+                  <.td colspan={9}>
+                    <Components.async_filler message="There was an error loading the work orders" />
+                  </.td>
+                </.tr>
+              </:failed>
+              <%= for workorder <- searched_page.entries do %>
+                <.live_component
+                  module={LightningWeb.RunLive.WorkOrderComponent}
+                  id={workorder.id}
+                  work_order={workorder}
+                  project={@project}
+                  can_edit_data_retention={@can_edit_data_retention}
+                  can_run_workflow={@can_run_workflow}
+                  entry_selected={
+                    Enum.any?(@selected_work_orders, fn wo ->
+                      wo.id == workorder.id
+                    end)
+                  }
+                />
+              <% end %>
+            </.async_result>
+          </:body>
+          <:pagination_actions>
+            <button
+              :if={@page.total_entries > 0}
+              id="export-history-button"
+              type="button"
+              phx-click="show-export-modal"
+              class="icon-button inline-flex items-center"
+              phx-hook="Tooltip"
+              aria-label={"Export all #{@page.total_entries} results matching your query"}
+            >
+              <.icon name="hero-cloud-arrow-down" class="w-5 h-5" />
+            </button>
+          </:pagination_actions>
+        </.table>
+      </div>
+    </div>
+
+    <div class="bg-gray-100 dark:bg-gray-700 relative flex">
+      <Components.bulk_rerun_modal
+        id="bulk-rerun-from-start-modal"
+        page_number={@page.page_number}
+        pages={@page.total_pages}
+        total_entries={@page.total_entries}
+        all_selected?={all_selected?(@selected_work_orders, @page.entries)}
+        selected_count={Enum.count(@selected_work_orders)}
+        filters={SearchParams.new(@filters)}
+        workflows={@workflows}
+        show={Map.get(assigns, :show_bulk_rerun_modal, false)}
+      />
+
+      <.live_component
+        :if={selected_workflow_count(@selected_work_orders) == 1}
+        module={LightningWeb.RunLive.RerunJobComponent}
+        id="bulk-rerun-from-job-modal"
+        total_entries={@page.total_entries}
+        all_selected?={all_selected?(@selected_work_orders, @page.entries)}
+        selected_workorders={@selected_work_orders}
+        pages={@page.total_pages}
+        show={Map.get(assigns, :show_bulk_rerun_from_job_modal, false)}
+      />
+    </div>
+  </LayoutComponents.centered>
+</LayoutComponents.page_content>

@@ -1,0 +1,35 @@
+@import 'monaco-editor/min/vs/editor/editor.main.css';
+
+/* 
+ * This font override is required to load the codicon font used for editor icons.
+ * The Monaco editor assets are configured in config.exs in the esbuild profile
+ * that includes workers and resources like fonts. The entry points are defined in
+ * the esbuild config section with paths for editor workers (json, css, html, typescript)
+ * and the codicon font used for editor icons.
+ */
+
+@font-face {
+  font-family: codicon;
+  font-display: block;
+  src: url(codicon.ttf) format('truetype');
+}
+
+/* Background fix for transparent editor */
+.monaco-editor,
+.monaco-editor .overflow-guard {
+  background-color: transparent !important;
+}
+
+/* Fix ugly right border */
+.monaco-editor .view-overlays .current-line {
+  border-left: none !important;
+  border-right: none !important;
+}
+
+.monaco-editor .line-numbers {
+  color: #7c7c7c !important;
+}
+
+.monaco-editor .line-numbers.active-line-number {
+  color: white !important;
+}

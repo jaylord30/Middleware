@@ -1,0 +1,95 @@
+# The directory Mix will write compiled artifacts to.
+/_build/
+
+# If you run "mix test --cover", coverage assets end up here.
+/cover/
+
+# The directory Mix downloads your dependencies sources to.
+/deps/
+
+# Where 3rd-party dependencies like ExDoc output generated docs.
+/doc/
+
+# Ignore .fetch files in case you like to edit your project deps locally.
+/.fetch
+
+# If the VM crashes, it generates a dump, let's ignore it too.
+erl_crash.dump
+
+# Also ignore archive artifacts (built via "mix archive.build").
+*.ez
+
+# Ignore package tarball (built via "mix hex.build").
+lightning-*.tar
+
+# Ignore stray cmake object file from crc32cer compilation
+-.o
+
+# Ignore adaptor registry cache
+adaptor_registry_cache.json
+!test/fixtures/adaptor_registry_cache.json
+
+# Ignore assets that are produced by build tools.
+/priv/static/images/adaptors/
+/priv/static/images/*-*.png
+/priv/static/images/*-*.svg
+/priv/static/browserconfig-*.xml
+/priv/static/favicon-*.ico
+/priv/static/manifest-*.json
+/priv/static/robots-*.txt
+/priv/static/*-*.png
+/priv/static/*-*.svg
+/priv/static/assets/
+/priv/static/**/*.gz
+
+# Ignore digested assets cache.
+/priv/static/cache_manifest.json
+
+# Ignore credential schemas.
+/priv/schemas/
+
+# In case you use Node.js/npm, you want to ignore these.
+npm-debug.log
+/assets/node_modules/
+/assets/**/*.tsbuildinfo
+/examples/**/node_modules/
+
+# coveralls output file
+/excoveralls.json
+/*.coverdata
+
+# Dialyzer output file
+/priv/plts/*.plt
+/priv/plts/*.plt.hash
+
+# mnesia
+/Mnesia*
+
+benchmarking/*.csv
+monitoring
+
+.DS_Store
+tmp
+exports
+priv/openfn
+
+.elixir_ls
+.elixir-tools
+
+.env
+.env.dev
+.dev.env
+.dev.override.env
+.test.override.env
+
+worktrees
+.docker-cache
+
+assets/playwright-report
+assets/test-results
+.tsbuildinfo
+.tsimp
+
+.claude/settings.local.json
+test-results
+assets/coverage
